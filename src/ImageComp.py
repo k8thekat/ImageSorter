@@ -2,22 +2,18 @@ import time
 from typing import Union
 
 from PIL import ImageFilter
-from PIL.Image import Image as IMG
-from PIL.Image import Resampling
+from PIL.Image import Image as IMG, Resampling
 
 
 class Image_Comparison:
-    """
-    Compares two images via PIL Edge detect method. Store's (X,Y) cords of each pixel above `self._line_detect` value and checks the comparison image at the same cords for an edge.
-    """
+    """Compares two images via PIL Edge detect method. Store's (X,Y) cords of each pixel above `self._line_detect` value and checks the comparison image at the same cords for an edge."""
 
     def __init__(self) -> None:
-        """
-        Properties:
-            _match_percent (int) : This is the percentage base match value, results must be this or higher. Defaults to 90%
-            _line_detect (int) : This is the 0-255 value we use to determine if the pixel is a "line". Defaults to 128
-            _sample_percent (int) : This is the % of edge cords to use for comparison. Defaults to 10%
-            _sample_dimensions (tuple[int, int]) : This is the default resolution to scale all images down to (or up). Defaults to (500, 500)
+        """Properties:
+        _match_percent (int) : This is the percentage base match value, results must be this or higher. Defaults to 90%
+        _line_detect (int) : This is the 0-255 value we use to determine if the pixel is a "line". Defaults to 128
+        _sample_percent (int) : This is the % of edge cords to use for comparison. Defaults to 10%
+        _sample_dimensions (tuple[int, int]) : This is the default resolution to scale all images down to (or up). Defaults to (500, 500)
 
         """
         self._match_percent: int = 90
@@ -27,87 +23,84 @@ class Image_Comparison:
 
     @property
     def results(self) -> str:
-        """
-        Get the recent results from `compare()` showing the time taken and the percentage of a match.
+        """Get the recent results from `compare()` showing the time taken and the percentage of a match.
 
         Returns:
             str: Results of recent compare.
+
         """
-        return f"Time taken {'{:.2f}'.format(self._etime)} seconds, with a {self._p_match}% match."
+        return f"Time taken {f'{self._etime:.2f}'} seconds, with a {self._p_match}% match."
 
     @property
     def match_percent(self) -> int:
-        """
-        This is the percentage base match value, results must be this or higher. Defaults to 90%
+        """Percentage base match value, results must be this or higher. Defaults to 90%.
 
         Returns:
             int: The `_match_percent` value.
+
         """
         return self._match_percent
 
     @property
     def line_detect(self) -> int:
-        """
-        This is the 0-255 value we use to determine if the pixel is a "line". Defaults to 128
+        """0-255 value we use to determine if the pixel is a "line". Defaults to 128.
 
         Returns:
             int: The `_line_detect` value.
+
         """
         return self._line_detect
 
     @property
     def sample_percent(self) -> int:
-        """
-        This is the % of edge cords to use for comparison. Defaults to 10%
+        """The % of edge cords to use for comparison. Defaults to 10%.
 
         Returns:
             int: The `_sample_percent` value.
+
         """
         return self._sample_percent
 
     @property
     def sample_dimensions(self) -> tuple[int, int]:
-        """
-        This is the default resolution to scale all images down to (or up). Defaults to (500, 500)
+        """This is the default resolution to scale all images down to (or up). Defaults to (500, 500)
 
         Returns:
             tuple[int, int]: The `_sample_dimensions` value.
+
         """
         return self._sample_dimensions
 
     def set_match_percent(self, percent: int = 90) -> None:
-        """
-        Sets the percentage required of match's to be considered a duplicate.
-
+        """Sets the percentage required of match's to be considered a duplicate.
 
         Args:
             percent (int): 0-100 Percent value. Defaults to 80.
 
         Raises:
             ValueError: Value out of bounds.
+
         """
         if percent > 100 or percent < 0:
             raise ValueError("You must provide a value no greater than 100 and no less than 0.")
         self._match_percent = percent
 
     def set_line_detect(self, line_value: int = 128) -> None:
-        """
-        Sets the value to consider a "pixel" value to be considered a edge/line.
-
+        """Sets the value to consider a "pixel" value to be considered a edge/line.
 
         Args:
             line_value (int): 0-255 Pixel value. Defaults to 128.
 
         Raises:
             ValueError: Value out of bounds.
+
         """
         if line_value > 255 or line_value < 0:
             raise ValueError("You must provide a value no greater than 255 and no less than 0.")
         self._line_detect = line_value
 
     def set_sample_percent(self, percent: int = 10) -> None:
-        """
-        Sets the percentage of Edge (X,Y) cords to use when comparing images. Images will have 10000+/- edges found.\n
+        """Sets the percentage of Edge (X,Y) cords to use when comparing images. Images will have 10000+/- edges found.\n
         eg. `(10000 * .01) = 100` points checked.
 
         Args:
@@ -115,14 +108,14 @@ class Image_Comparison:
 
         Raises:
             ValueError: Value out of bounds.
+
         """
         if percent > 100 or percent < 0:
             raise ValueError("You must provide a value no greater than 100 and no less than 0.")
         self._sample_percent = percent
 
     def set_sample_resolution(self, dimensions: tuple[int, int] = (500, 500)) -> None:
-        """
-        Set the image dimensions to scale down images for like comparisons and pixel edge detection. \n
+        """Set the image dimensions to scale down images for like comparisons and pixel edge detection. \n
         `**Recommend**` A lower resolution to speed the process and by using a fixed dimension value all images will line up when doing array comparisons.
 
         Args:
@@ -130,6 +123,7 @@ class Image_Comparison:
 
         Raises:
             ValueError: Value out of bounds.
+
         """
         for value in dimensions:
             if value < 0:
@@ -137,23 +131,21 @@ class Image_Comparison:
         self._sample_dimensions = dimensions
 
     def _convert(self, image: IMG) -> IMG:
-        """
-        Convert's the image to Grayscale `("L")` mode.
+        """Convert's the image to Grayscale `("L")` mode.
 
         Args:
             image (IMG): PIL Image
 
         Returns:
             IMG: PIL Image
+
         """
         if image.mode != "L":
             return image.convert("L")
         return image
 
     def _filter(self, image: IMG, filter=ImageFilter.FIND_EDGES) -> IMG:
-        """
-        Apply's the filter provided to the image and returns the results.
-
+        """Apply's the filter provided to the image and returns the results.
 
         Args:
             image (IMG): PIL Image
@@ -161,12 +153,19 @@ class Image_Comparison:
 
         Returns:
             IMG: Filtered PIL Image
+
         """
         return image.filter(filter=filter)
 
-    def _image_resize(self, source: IMG, comparison: IMG | None = None, sampling=Resampling.BICUBIC, scale_percent: int = 50, image_size: Union[None, tuple[int, int]] = (500, 500)) -> tuple[IMG, IMG | None]:
-        """
-        Resizes the source image and resizes the comparison image to the same resolution as the source.\n
+    def _image_resize(
+        self,
+        source: IMG,
+        comparison: IMG | None = None,
+        sampling=Resampling.BICUBIC,
+        scale_percent: int = 50,
+        image_size: Union[None, tuple[int, int]] = (500, 500),
+    ) -> tuple[IMG, IMG | None]:
+        """Resizes the source image and resizes the comparison image to the same resolution as the source.\n
         `**THIS MUST BE BEFORE  _filter or it will saturate the white.**`
 
         This can be run solo; to resize the `source` parameter.
@@ -180,6 +179,7 @@ class Image_Comparison:
 
         Returns:
             tuple[IMG, IMG | None]: Resized PIL Images
+
         """
         if image_size is None:
             dimensions: tuple[int, int] = (int(source.height * (scale_percent / 100)), int(source.width * (scale_percent / 100)))
@@ -193,8 +193,7 @@ class Image_Comparison:
         return source, None
 
     def _edge_detect(self, image: IMG) -> Union[None, list[tuple[int, int]]]:
-        """
-        Iterates from 0,0 looking for a pixel value above or equl to our `_line_detect` value. 
+        """Iterates from 0,0 looking for a pixel value above or equl to our `_line_detect` value.
 
         When a pixel value high enough has been found it is added to our array.
 
@@ -203,10 +202,11 @@ class Image_Comparison:
 
         Returns:
             list(tuple(int, int)): List of (X,Y) cords.
+
         """
         edges: list[tuple[int, int]] = []
-        for y in range(0, image.height):
-            for x in range(0, image.width):
+        for y in range(image.height):
+            for x in range(image.width):
                 pixel: int = image.getpixel((x, y))
                 if pixel >= self._line_detect:
                     edges.append((x, y))
@@ -214,8 +214,7 @@ class Image_Comparison:
         return edges
 
     def _pixel_comparison(self, image: IMG, cords: tuple[int, int]) -> bool:
-        """
-        Uses (X,Y) cords to check a pixel if its above or equl to our `_line_detect` value. 
+        """Uses (X,Y) cords to check a pixel if its above or equl to our `_line_detect` value.
 
         If not; calls `_pixel_nearmatch`.
 
@@ -225,6 +224,7 @@ class Image_Comparison:
 
         Returns:
             bool: True if the pixel value is higher than our `_line_detect` value else False.
+
         """
         if cords[0] > image.width or cords[0] < 0:
             raise ValueError(f"You provided a X value that is out of bounds. Value: {cords[0]} - Limit: {image.width}")
@@ -238,8 +238,7 @@ class Image_Comparison:
         return False
 
     def _pixel_nearmatch(self, image: IMG, cords: tuple[int, int], distance: int = 3) -> bool:
-        """
-        Will search a radius around (X,Y) cords based upon the provided distance value looking for a pixel value above our `_line_detect` value.
+        """Will search a radius around (X,Y) cords based upon the provided distance value looking for a pixel value above our `_line_detect` value.
 
         Args:
             image (IMG): PIL Image
@@ -248,6 +247,7 @@ class Image_Comparison:
 
         Returns:
             bool: True if the pixel value is higher than our `_line_detect` value else False.
+
         """
         for y in range(-distance, distance + 1):
             res_y: int = cords[1] + y
@@ -266,8 +266,7 @@ class Image_Comparison:
         return False
 
     def compare(self, source: IMG, comparison: IMG, resize_dimensions: Union[None, tuple[int, int]] = (500, 500)) -> bool:
-        """
-        Automates the edge detection of our source image against our comparison image to see if the images are "similar"
+        """Automates the edge detection of our source image against our comparison image to see if the images are "similar"
 
         Args:
             source (IMG): PIL Image
@@ -276,6 +275,7 @@ class Image_Comparison:
 
         Returns:
             bool: True if the resulting image has enough matches over our `_match_threshold`
+
         """
         results_array: list[bool] = []
         stime: float = time.time()
@@ -315,5 +315,5 @@ class Image_Comparison:
         else:
             match = False
 
-        self._etime: float = (time.time() - stime)
+        self._etime: float = time.time() - stime
         return match

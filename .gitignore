@@ -9,3 +9,4 @@ settings.ini
 __pycache__
 *.bin
 
+.local_data/*
