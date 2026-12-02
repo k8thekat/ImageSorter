@@ -5,13 +5,12 @@ authors = [{ name = "k8thekat", email = "Cadwalladerkatelynn@gmail.com" }]
 readme = { file = "README.md", content-type = "text/markdown" }
 description = ""
 requires-python = ">=3.10.0"
-license = { file = "LICENSE" }
+license = "GPL-3.0-or-later"
 # PyPi Classifiers.
 # https://pypi.org/classifiers/
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3.10",
     "Topic :: Software Development :: Libraries",
