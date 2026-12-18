@@ -11,13 +11,38 @@ Run the script, by default you will get prompts for settings.
 
 It will do basic `256 hash comparison` of images and store the hash and file directory of the image to a json file for reference.
 
-| Resolution Name/ Folder Name | Resolution Minimum |
+Each image goes to the first folder that matches, top to bottom:
+
+| Resolution Name/ Folder Name | Matches |
 |------------------------------------|------------------------|
-| Phone Res | 1080 x 2400 |
-| Low Res  | 1440 x 900 |
-| Mid Res | 1920 x 1400 |
-| High Res | 2560 x 1600 |
-| UHD Res | 3840 x 2160 |
-| UHDP Res | 9000 x 9000 |
+| Wallpapers | Wider than `SCALE_FACTOR` (width / height), when `SORT = true` |
+| Phone Res | Taller than `PHONE_SCALE_FACTOR` (height / width, default 1.7) |
+| Low Res  | Fits inside 1440 x 900 |
+| Mid Res | Fits inside 1920 x 1440 |
+| High Res | Fits inside 2560 x 1600 |
+| UHD Res | Fits inside 3840 x 2160 |
+| UHDP Res | Fits inside 9000 x 9000, or anything bigger |
+
+"Fits inside" compares the image's long side to the first number and its short side to the second, so a portrait
+sorts like its landscape twin (a 1200 x 1800 and a 1800 x 1200 both go to Mid Res).
 
 Once finished a prompt will appear to delete duplicate images; if 5 or more duplicate images it will prompt for bulk delete. Otherwise it will prompt for each image deletion.
+
+## Danbooru and AIBooru search
+Turn it on with `ENABLED = true` under `[BOORU]` in `settings.ini`, and add a `[DANBOORU]` and or `[AIBOORU]` login.
+The API key needs the `iqdb_queries:create` and `iqdb_queries:show` permissions. Each image takes about 2.5 seconds.
+
+For each image we sort, Danbooru and AIBooru are searched with a 512px copy of the image:
+- **An AIBooru match** (and no Danbooru match, since Danbooru bans AI art) moves into `AI_DIR` to be cleared out.
+  AI images never get a bigger copy.
+- **A bigger copy** on Danbooru downloads into `<DESTINATION>/Upgrades`.
+    - When the bigger copy is the same picture, it takes the image's place and the image moves into `Upgrades/Replaced`.
+    - When it may be a crop or an edit, it stays in `Upgrades` for you to look over.
+
+The results are remembered in `boorudatabase.json`, next to `settings.ini`. An image is only searched once.
+
+To search a folder you already have, without sorting anything:
+```bash
+python3 src/ImageSorter.py -f settings.ini --booru-scan "/path/to/Low Res"
+```
+A stopped scan picks up where it left off.

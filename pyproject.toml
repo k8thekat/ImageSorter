@@ -20,6 +20,7 @@ classifiers = [
 ]
 keywords = [""]
 dependencies = [
+    "requests>=2.31",
 ]
 
 [project.urls]
@@ -70,6 +71,8 @@ typeCheckingMode = "strict"
 pythonVersion = "3.10"
 exclude = ["logs/**", "**/.venv/**", "**/.vscode-server/", "/usr/*"]
 include = [""]
+# ImageSorter.py runs as a script from `src/`, and imports `booru` from beside it.
+extraPaths = ["src"]
 useLibraryCodeForTypes = true
 reportIncompatibleMethodOverride = false
 
