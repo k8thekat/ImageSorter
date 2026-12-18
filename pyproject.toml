@@ -23,6 +23,10 @@ dependencies = [
     "requests>=2.31",
 ]
 
+[project.optional-dependencies]
+# The `[REAL_LIFE]` check. Install torch and torchvision from https://download.pytorch.org/whl/cpu first, see README.md.
+real_life = ["torch", "torchvision", "open_clip_torch"]
+
 [project.urls]
 GitHub = "https://github.com/k8thekat/ImageSorter"
 

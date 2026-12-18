@@ -10,3 +10,5 @@ __pycache__
 *.bin
 
 .local_data/*
+# CLIP model weights for the [REAL_LIFE] check
+models/

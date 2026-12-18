@@ -46,3 +46,22 @@ To search a folder you already have, without sorting anything:
 python3 src/ImageSorter.py -f settings.ini --booru-scan "/path/to/Low Res"
 ```
 A stopped scan picks up where it left off.
+
+## Real-life photo check
+Turn it on with `ENABLED = true` under `[REAL_LIFE]` in `settings.ini`, and set `PERSON_DIR` (and `SCENERY_DIR`).
+It needs PyTorch's CPU build and open_clip. Install `torch` and `torchvision` together from the CPU index, or
+open_clip pulls a `torchvision` that doesn't match:
+```bash
+.venv/bin/pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install open_clip_torch
+```
+The CLIP model (ViT-L-14, about 1.7 GB) downloads into `models/` next to `settings.ini` the first time an image is
+checked. It needs about 2-3 GB of memory while it runs.
+
+Each image no booru has a match for gets a real-life score from 0 to 1:
+- **`REAL_MIN` (0.9) or higher**: a photo of a person moves to `PERSON_DIR`, any other photo to `SCENERY_DIR`.
+- **From `REVIEW_MIN` (0.3) up to `REAL_MIN`**: the image moves to `REVIEW_DIR` for you to look over.
+- **Below `REVIEW_MIN`**: the image is art and sorts as usual.
+
+Checked against 3,573 images sorted by hand, 0.9 moved 56 of 118 photos and 2 of 3,455 art images (painted
+scenery), and only 3 photos scored under 0.3.

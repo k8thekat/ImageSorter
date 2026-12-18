@@ -126,6 +126,22 @@ class BooruSearch:
         """The sites we have a login for, `danbooru` and or `aibooru`."""
         return tuple(self._logins)
 
+    def has_match(self, *, image_hash: str) -> bool:
+        """Check the remembered results for a match on any site, without searching.
+
+        Parameters
+        ----------
+        image_hash : :class:`str`
+            The sha256 of the image.
+
+        Returns
+        -------
+        :class:`bool`
+            If a site had a match for the image the last time we searched or not.
+
+        """
+        return any(entry is not None for entry in self._cache.get(image_hash, {}).values())
+
     def _load(self) -> None:
         if self._cache_file.exists() is False:
             return
@@ -332,8 +348,8 @@ class BooruSearch:
                 # A crop changes the shape before it changes the pixels much, so check the aspect ratio first.
                 if abs((first.width / first.height) / (second.width / second.height) - 1) > 0.01:
                     return False
-                first_gray: Image.Image = first.convert("L").resize(size, Image.Resampling.LANCZOS)  # pyright: ignore[reportUnknownMemberType]
-                second_gray: Image.Image = second.convert("L").resize(size, Image.Resampling.LANCZOS)  # pyright: ignore[reportUnknownMemberType]
+                first_gray: Image.Image = first.convert("L").resize(size, Image.Resampling.LANCZOS)
+                second_gray: Image.Image = second.convert("L").resize(size, Image.Resampling.LANCZOS)
         except (OSError, UnidentifiedImageError):
             return False
         difference: float = ImageStat.Stat(ImageChops.difference(first_gray, second_gray)).mean[0]

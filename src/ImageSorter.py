@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Optional, TypedDict, Union
 from PIL import Image, UnidentifiedImageError
 
 from booru import BooruMatch, BooruSearch
+from real_life import RealLifeCheck, RealLifeScore
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -127,6 +128,15 @@ class ImageSorter:  # noqa: D101
         self._booru: Optional[BooruSearch] = None
         self._ai_dir: Optional[Path] = None
         self._upgrades_dir_name: str = "Upgrades"
+
+        # Real-life photo check with CLIP, opt-in with `[REAL_LIFE] ENABLED = true` in settings.ini.
+        # A sure photo moves to `self._person_dir` or `self._scenery_dir`, an unsure one to `self._review_dir`.
+        self._real_life: Optional[RealLifeCheck] = None
+        self._person_dir: Optional[Path] = None
+        self._scenery_dir: Optional[Path] = None
+        self._review_dir: Optional[Path] = None
+        self._real_life_min: float = 0.9
+        self._review_min: float = 0.3
 
         self._use_default: bool = True  # default to prompts always..
 
@@ -254,6 +264,9 @@ class ImageSorter:  # noqa: D101
             # optional, booru search is opt-in and older settings.ini files don't have it.
             if settings.getboolean("BOORU", "ENABLED", fallback=False) is True:
                 self._booru_setup(settings=settings)
+            # optional, the real-life check is opt-in and older settings.ini files don't have it.
+            if settings.getboolean("REAL_LIFE", "ENABLED", fallback=False) is True:
+                self._real_life_setup(settings=settings)
 
             self._use_default = False
             self._logger.info("Finished loading settings.ini")
@@ -437,6 +450,13 @@ class ImageSorter:  # noqa: D101
                 if booru_dir != _output_dir and self._hash_pictures:
                     self._temp_hash_list[cur_image_hash] = booru_dir.joinpath(image.name).as_posix()
                 _output_dir = booru_dir
+
+            # A booru match is art, so only images no booru has get the real-life check.
+            if self._real_life is not None and (self._booru is None or self._booru.has_match(image_hash=cur_image_hash) is False):
+                real_life_dir: Path = self._real_life_check(image=image, output_dir=_output_dir)
+                if real_life_dir != _output_dir and self._hash_pictures:
+                    self._temp_hash_list[cur_image_hash] = real_life_dir.joinpath(image.name).as_posix()
+                _output_dir = real_life_dir
 
             # Move our image to the destination path we set.
             try:
@@ -650,6 +670,79 @@ class ImageSorter:  # noqa: D101
         # never sort our own upgrades folder back out of the source directory.
         self._ignore_directories.append(self._upgrades_dir_name.lower())
         self._logger.info("Booru search is on for %s", ", ".join(logins))
+
+    def _real_life_setup(self, *, settings: ConfigParser) -> None:
+        """Turn on the real-life photo check from the `[REAL_LIFE]` section of settings.ini.
+
+        Parameters
+        ----------
+        settings : :class:`ConfigParser`
+            The loaded settings.ini.
+
+        """
+        person_dir: str = settings.get("REAL_LIFE", "PERSON_DIR", fallback="").strip().strip('"')
+        if len(person_dir) == 0 or Path(person_dir).exists() is False:
+            self._logger.error("The REAL_LIFE PERSON_DIR path you provided is not valid, skipping the real-life check. -> %s", person_dir)
+            return
+        # optional, an empty SCENERY_DIR uses PERSON_DIR.
+        scenery_dir: str = settings.get("REAL_LIFE", "SCENERY_DIR", fallback="").strip().strip('"') or person_dir
+        if Path(scenery_dir).exists() is False:
+            self._logger.error("The REAL_LIFE SCENERY_DIR path you provided is not valid, skipping the real-life check. -> %s", scenery_dir)
+            return
+        review_dir: str = settings.get("REAL_LIFE", "REVIEW_DIR", fallback="").strip().strip('"')
+
+        self._person_dir = Path(person_dir)
+        self._scenery_dir = Path(scenery_dir)
+        self._review_dir = Path(review_dir) if len(review_dir) > 0 else self._destination_dir.joinpath("Real Life Review")
+        self._real_life_min = settings.getfloat("REAL_LIFE", "REAL_MIN", fallback=self._real_life_min)
+        self._review_min = settings.getfloat("REAL_LIFE", "REVIEW_MIN", fallback=self._review_min)
+        self._real_life = RealLifeCheck(
+            model_name=settings.get("REAL_LIFE", "MODEL", fallback="ViT-L-14").strip().strip('"'),
+            threads=settings.getint("REAL_LIFE", "THREADS", fallback=2),
+            # The model weights download next to settings.ini, where DSM's own clean-ups don't reach.
+            cache_dir=self._setting_file.parent.joinpath("models"),
+        )
+        # never sort our own review folder back out of the source directory.
+        self._ignore_directories.append(self._review_dir.name.lower())
+        self._logger.info("The real-life check is on, sure photos go to %s", self._person_dir.as_posix())
+
+    def _real_life_check(self, *, image: Path, output_dir: Path) -> Path:
+        """Score `image` with CLIP, then pick the folder it moves to.
+
+        - At `self._real_life_min` or higher, a photo of a person moves to `self._person_dir` and other photos to
+          `self._scenery_dir`.
+        - From `self._review_min` up to `self._real_life_min` the image moves to `self._review_dir` to be looked over.
+
+        Parameters
+        ----------
+        image : :class:`Path`
+            The image to check.
+        output_dir : :class:`Path`
+            The folder `image` moves to when it is not a real-life photo.
+
+        Returns
+        -------
+        :class:`Path`
+            The folder `image` should move to.
+
+        """
+        if self._real_life is None or self._person_dir is None or self._scenery_dir is None or self._review_dir is None:
+            return output_dir
+
+        score: Optional[RealLifeScore] = self._real_life.score(image=image)
+        if score is None:
+            return output_dir
+
+        if score.real_life >= self._real_life_min:
+            folder: Path = self._person_dir if score.is_person is True else self._scenery_dir
+            self._logger.info("Found a real-life photo %s (%s, score %.2f).", image.name, score.label, score.real_life)
+            return folder
+
+        if score.real_life >= self._review_min:
+            self._review_dir.mkdir(exist_ok=True)
+            self._logger.info("%s may be a real-life photo (score %.2f), moving it to review.", image.name, score.real_life)
+            return self._review_dir
+        return output_dir
 
     def _booru_check(self, *, image: Path, image_hash: str, output_dir: Path, size: tuple[int, int]) -> Optional[Path]:
         """Search Danbooru and AIBooru for `image`, then pick the folder it moves to.
