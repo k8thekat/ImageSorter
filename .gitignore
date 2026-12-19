@@ -12,3 +12,7 @@ __pycache__
 .local_data/*
 # CLIP model weights for the [REAL_LIFE] check
 models/
+
+# pip install -e .
+*.egg-info/
+build/

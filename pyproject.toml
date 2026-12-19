@@ -20,11 +20,12 @@ classifiers = [
 ]
 keywords = [""]
 dependencies = [
+    "Pillow>=10.0",
     "requests>=2.31",
 ]
 
 [project.optional-dependencies]
-# The `[REAL_LIFE]` check. Install torch and torchvision from https://download.pytorch.org/whl/cpu first, see README.md.
+# The `[REAL_LIFE]` check. Install it with the CPU index (see README.md), or pip pulls the CUDA build of torch.
 real_life = ["torch", "torchvision", "open_clip_torch"]
 
 [project.urls]
@@ -84,9 +85,19 @@ reportIncompatibleMethodOverride = false
 # packages = ["src"]
 # include-package-data = true
 
+# The scripts in src/ import each other by name (`from booru import ...`), so they install as top level modules.
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = ["ImageSorter", "ImageComp", "booru", "real_life"]
+
 [tool.setuptools.dynamic]
-version = { attr = "src.__version__" }
+# version = { attr = "src.__version__" }
+version = { attr = "ImageSorter.__version__" }
 
 # [build-system]
 # requires = ["setuptools>=61.0"]
 # build-backend = "setuptools.build_meta"
+
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"

@@ -20,6 +20,8 @@ if TYPE_CHECKING:
     from collections.abc import Generator
     from io import TextIOWrapper
 
+__version__ = "1.0.0"
+
 
 class ImageRes(TypedDict):
     """Image Resolution data structure.

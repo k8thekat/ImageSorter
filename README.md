@@ -23,45 +23,56 @@ Each image goes to the first folder that matches, top to bottom:
 | UHD Res | Fits inside 3840 x 2160 |
 | UHDP Res | Fits inside 9000 x 9000, or anything bigger |
 
-"Fits inside" compares the image's long side to the first number and its short side to the second, so a portrait
-sorts like its landscape twin (a 1200 x 1800 and a 1800 x 1200 both go to Mid Res).
+Portrait images are compared the same way as landscape ones, eg. 1200 x 1800 and 1800 x 1200 both go into Mid Res.
 
-Once finished a prompt will appear to delete duplicate images; if 5 or more duplicate images it will prompt for bulk delete. Otherwise it will prompt for each image deletion.
+What happens to duplicate images is set by `DUPLICATES` in `settings.ini`:
+- `prompt` asks before deleting them, all at once if there are 5 or more. When run from cron it acts like `review`.
+- `review` moves them into `<SOURCE>/Duplicates` for you to look over.
+- `delete` deletes them.
+- `keep` leaves them where they are.
+
+## Install
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e .
+```
 
 ## Danbooru and AIBooru search
-Turn it on with `ENABLED = true` under `[BOORU]` in `settings.ini`, and add a `[DANBOORU]` and or `[AIBOORU]` login.
+Set `ENABLED = true` under `[BOORU]` in `settings.ini` and add a `[DANBOORU]` and/or `[AIBOORU]` login.
 The API key needs the `iqdb_queries:create` and `iqdb_queries:show` permissions. Each image takes about 2.5 seconds.
 
-For each image we sort, Danbooru and AIBooru are searched with a 512px copy of the image:
-- **An AIBooru match** (and no Danbooru match, since Danbooru bans AI art) moves into `AI_DIR` to be cleared out.
-  AI images never get a bigger copy.
-- **A bigger copy** on Danbooru downloads into `<DESTINATION>/Upgrades`.
-    - When the bigger copy is the same picture, it takes the image's place and the image moves into `Upgrades/Replaced`.
-    - When it may be a crop or an edit, it stays in `Upgrades` for you to look over.
+Each image we sort is searched on Danbooru and AIBooru with a 512px copy:
+- If AIBooru has it and Danbooru doesn't (Danbooru bans AI art), the image moves into `AI_DIR`. AI images never get a
+  bigger copy.
+- If Danbooru has a bigger copy, it downloads into `<DESTINATION>/Upgrades`.
+    - If it's the same picture, the bigger copy replaces the image and the old one moves into `Upgrades/Replaced`.
+    - If it might be a crop or an edit, it stays in `Upgrades` for you to look over.
 
-The results are remembered in `boorudatabase.json`, next to `settings.ini`. An image is only searched once.
+Results are saved in `boorudatabase.json` next to `settings.ini`, and an image is only searched once.
 
-To search a folder you already have, without sorting anything:
+To search a folder you already have without sorting it:
 ```bash
 python3 src/ImageSorter.py -f settings.ini --booru-scan "/path/to/Low Res"
 ```
-A stopped scan picks up where it left off.
+If the scan gets stopped, it picks up where it left off next time.
 
 ## Real-life photo check
-Turn it on with `ENABLED = true` under `[REAL_LIFE]` in `settings.ini`, and set `PERSON_DIR` (and `SCENERY_DIR`).
-It needs PyTorch's CPU build and open_clip. Install `torch` and `torchvision` together from the CPU index, or
-open_clip pulls a `torchvision` that doesn't match:
+Set `ENABLED = true` under `[REAL_LIFE]` in `settings.ini` and set `PERSON_DIR`. Set `SCENERY_DIR` too if you want
+scenery photos kept apart from people.
+
+It needs the CPU build of PyTorch and open_clip, from the `real_life` extra. Install it with PyTorch's CPU index,
+otherwise pip pulls the CUDA build of torch (about 3 GB more) and a `torchvision` that doesn't match:
 ```bash
-.venv/bin/pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-.venv/bin/pip install open_clip_torch
+.venv/bin/pip install -e ".[real_life]" --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 ```
 The CLIP model (ViT-L-14, about 1.7 GB) downloads into `models/` next to `settings.ini` the first time an image is
-checked. It needs about 2-3 GB of memory while it runs.
+checked. It uses about 2-3 GB of memory while running.
 
-Each image no booru has a match for gets a real-life score from 0 to 1:
-- **`REAL_MIN` (0.9) or higher**: a photo of a person moves to `PERSON_DIR`, any other photo to `SCENERY_DIR`.
-- **From `REVIEW_MIN` (0.3) up to `REAL_MIN`**: the image moves to `REVIEW_DIR` for you to look over.
-- **Below `REVIEW_MIN`**: the image is art and sorts as usual.
+Images with no booru match get a real-life score from 0 to 1:
+- `REAL_MIN` (0.9) or higher: photos of people move to `PERSON_DIR`, other photos to `SCENERY_DIR`.
+- `REVIEW_MIN` (0.3) up to `REAL_MIN`: moves to `REVIEW_DIR` for you to look over (default
+  `<DESTINATION>/Real Life Review`).
+- Below `REVIEW_MIN`: counted as art and sorted as usual.
 
-Checked against 3,573 images sorted by hand, 0.9 moved 56 of 118 photos and 2 of 3,455 art images (painted
-scenery), and only 3 photos scored under 0.3.
+Tested on 3,573 hand sorted images, 0.9 caught 56 of 118 photos and only 2 of 3,455 art images (both painted scenery).
+Only 3 photos scored under 0.3.
